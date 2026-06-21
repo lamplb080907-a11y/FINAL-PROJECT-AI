@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhận Diện Món Ăn — Hệ Thống Tính Tiền Tự Động</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080808;
+      --surface:   #111111;
+      --surface2:  #191919;
+      --border:    #272727;
+      --border2:   #333333;
+      --text:      #F0EBE0;
+      --text-muted:#888880;
+      --text-dim:  #555550;
+      --gold:      #D4A843;
+      --gold-dim:  #8A6820;
+      --green:     #4CAF7D;
+      --red:       #E05252;
+      --font-sans: 'Space Grotesk', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius:    4px;
+      --transition:180ms ease;
+    }
+
+    html { font-size: 15px; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── HEADER ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 2.5rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: rgba(8,8,8,0.92);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 0.55rem;
+    }
+    .logo-mark {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--gold);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border: 1px solid var(--gold-dim);
+    }
+    .logo-name {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+    .header-meta {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── LAYOUT ── */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 0;
+      align-items: start;
+    }
+
+    /* ── LEFT PANEL ── */
+    .panel-left {
+      border-right: 1px solid var(--border);
+      padding: 2rem 2.5rem;
+      min-height: calc(100vh - 56px);
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── CAMERA ── */
+    .camera-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.2rem;
+    }
+    .btn-cam {
+      padding: 0.4rem 0.8rem;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      transition: var(--transition);
+      border-radius: var(--radius);
+    }
+    .btn-cam:hover { border-color: var(--gold); color: var(--gold); }
+    .camera-wrapper {
+      display: none;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      background: #000;
+      border: 1px solid var(--border2);
+      padding: 0.5rem;
+    }
+    #webcam {
+      width: 100%;
+      height: auto;
+      max-height: 400px;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .btn-capture {
+      background: var(--gold);
+      color: #000;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.6rem;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-capture:hover { opacity: 0.9; }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 1px dashed var(--border2);
+      background: var(--surface);
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      cursor: pointer;
+      transition: border-color var(--transition), background var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--gold-dim);
+      background: #161408;
+    }
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .upload-hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+      pointer-events: none;
+    }
+    .upload-hint strong {
+      display: block;
+      font-size: 0.95rem;
+      color: var(--text);
+      font-weight: 500;
+      margin-bottom: 0.3rem;
+    }
+    .upload-hint span {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    /* ── CONTROLS ── */
+    .controls-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.2rem;
+      align-items: center;
+    }
+
+    .tray-toggle {
+      display: flex;
+      border: 1px solid var(--border2);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .tray-toggle label {
+      padding: 0.5rem 1rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: background var(--transition), color var(--transition);
+      user-select: none;
+    }
+    .tray-toggle input[type="radio"] { display: none; }
+    .tray-toggle input:checked + label {
+      background: var(--gold);
+      color: #000;
+    }
+
+    .btn-analyze {
+      flex: 1;
+      padding: 0.55rem 1.5rem;
+      background: var(--gold);
+      color: #000;
+      border: none;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: opacity var(--transition), transform 80ms ease;
+    }
+    .btn-analyze:hover { opacity: 0.88; }
+    .btn-analyze:active { transform: scale(0.99); }
+    .btn-analyze:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── PREVIEW ── */
+    .preview-section {
+      margin-top: 2rem;
+    }
+    .preview-canvas-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      min-height: 100px;
+    }
+    #previewCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 520px;
+      object-fit: contain;
+    }
+    .preview-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 200px;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+
+    /* ── CROP GRID ── */
+    .crops-section {
+      margin-top: 2rem;
+    }
+    .crop-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.5rem;
+    }
+    .crop-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+    .crop-cell img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+    }
+    .crop-cell-label {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      padding: 3px 5px;
+      background: var(--bg);
+      text-align: center;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── RIGHT PANEL: BILL ── */
+    .panel-right {
+      position: sticky;
+      top: 56px;
+      max-height: calc(100vh - 56px);
+      overflow-y: auto;
+      padding: 2rem 1.8rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+
+    /* Thermal receipt style */
+    .receipt {
+      background: #FDFAF3;
+      color: #1A1208;
+      font-family: var(--font-mono);
+      padding: 0;
+      position: relative;
+      filter: drop-shadow(0 4px 24px rgba(0,0,0,0.6));
+    }
+
+    .receipt::before {
+      content: '';
+      display: block;
+      height: 10px;
+      background: repeating-linear-gradient(
+        90deg, #FDFAF3 0px, #FDFAF3 6px, transparent 6px, transparent 9px
+      );
+      background-size: 9px 10px;
+      border-radius: 0 0 2px 2px;
+      margin-bottom: -1px;
+    }
+    .receipt::after {
+      content: '';
+      display: block;
+      height: 10px;
+      background: repeating-linear-gradient(
+        90deg, #FDFAF3 0px, #FDFAF3 6px, transparent 6px, transparent 9px
+      );
+      background-size: 9px 10px;
+      border-radius: 2px 2px 0 0;
+      margin-top: -1px;
+    }
+
+    .receipt-inner { padding: 1.5rem 1.2rem; background: #FDFAF3; }
+
+    .receipt-header {
+      text-align: center;
+      border-bottom: 1px dashed #C8B89A;
+      padding-bottom: 0.9rem;
+      margin-bottom: 0.9rem;
+    }
+    .receipt-logo {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #3A2800;
+    }
+    .receipt-subtitle {
+      font-size: 0.6rem;
+      color: #8A7050;
+      margin-top: 0.2rem;
+      letter-spacing: 0.08em;
+    }
+    .receipt-id {
+      font-size: 0.6rem;
+      color: #B09070;
+      margin-top: 0.5rem;
+      letter-spacing: 0.06em;
+    }
+
+    .receipt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.68rem;
+      margin-bottom: 0.8rem;
+    }
+    .receipt-table th {
+      font-size: 0.58rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #8A7050;
+      border-bottom: 1px dashed #C8B89A;
+      padding-bottom: 0.4rem;
+      font-weight: 400;
+    }
+    .receipt-table th:last-child, .receipt-table td:last-child { text-align: right; }
+    .receipt-table th:nth-child(2), .receipt-table td:nth-child(2) { text-align: center; }
+    .receipt-table td {
+      padding: 0.38rem 0;
+      border-bottom: 1px dotted #DDD5C0;
+      color: #2A1800;
+      line-height: 1.4;
+      vertical-align: top;
+    }
+    .receipt-table td:first-child { max-width: 150px; }
+    .conf-badge {
+      display: inline-block;
+      font-size: 0.55rem;
+      padding: 1px 4px;
+      border: 1px solid currentColor;
+      vertical-align: middle;
+      margin-top: 2px;
+    }
+    .conf-high { color: #3A7A50; border-color: #3A7A50; }
+    .conf-mid  { color: #8A6000; border-color: #8A6000; }
+    .conf-low  { color: #AA3030; border-color: #AA3030; }
+
+    .receipt-divider { border: none; border-top: 1px dashed #C8B89A; margin: 0.7rem 0; }
+
+    .receipt-subtotal {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: #5A4020;
+      margin-bottom: 0.3rem;
+    }
+    .receipt-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-top: 0.6rem;
+      border-top: 2px solid #3A2800;
+      margin-top: 0.3rem;
+    }
+    .receipt-total-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #1A0800;
+    }
+    .receipt-total-amount {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #1A0800;
+      letter-spacing: -0.01em;
+    }
+
+    .receipt-footer {
+      margin-top: 1rem;
+      text-align: center;
+      border-top: 1px dashed #C8B89A;
+      padding-top: 0.8rem;
+    }
+    .receipt-barcode {
+      display: flex;
+      justify-content: center;
+      gap: 1px;
+      margin-bottom: 0.5rem;
+    }
+    .receipt-barcode span { display: inline-block; background: #3A2800; height: 28px; }
+    .receipt-footer-text { font-size: 0.58rem; color: #A09070; letter-spacing: 0.08em; }
+
+    .receipt-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 320px;
+      gap: 0.8rem;
+      text-align: center;
+    }
+    .receipt-state-label { font-size: 0.72rem; color: #9A8060; letter-spacing: 0.08em; line-height: 1.5; }
+
+    /* ── LOADING SPINNER ── */
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid #C8B89A;
+      border-top-color: #3A2800;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── STATUS BAR ── */
+    .status-bar {
+      border-top: 1px solid var(--border);
+      padding: 0.5rem 2.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      background: var(--bg);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .status-dot.ok  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.err { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .status-dot.waiting { background: var(--gold); animation: pulse 1.2s ease infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .status-msg { flex: 1; letter-spacing: 0.05em; }
+
+    /* ── PRINT BUTTON ── */
+    .btn-print {
+      width: 100%;
+      margin-top: 1.2rem;
+      padding: 0.6rem;
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: border-color var(--transition), color var(--transition);
+    }
+    .btn-print:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+    /* ── EGG NOTE inside receipt ── */
+    .egg-note {
+      display: inline-block;
+      font-size: 0.58rem;
+      color: #6A4800;
+      background: #F5E0A0;
+      padding: 1px 5px;
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 820px) {
+      .workspace { grid-template-columns: 1fr; }
+      .panel-right {
+        position: static;
+        max-height: none;
+        border-top: 1px solid var(--border);
+        padding: 2rem 1.5rem;
+      }
+      header { padding: 0 1.2rem; }
+      .panel-left { padding: 1.5rem 1.2rem; }
+      .crop-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+
+    @media print {
+      body { background: white; }
+      header, .panel-left, .status-bar, .btn-print, .panel-right > .section-label { display: none; }
+      .workspace { display: block; }
+      .panel-right { position: static; padding: 0; max-height: none; }
+      .receipt { filter: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">CNN</div>
+    <div class="logo-name">Nhận Diện Món Ăn</div>
+  </div>
+  <div class="header-meta" id="headerTime">—</div>
+</header>
+
+<div class="workspace">
+
+  <div class="panel-left">
+
+    <div class="section-label camera-header">
+      <span>Nguồn ảnh (Tải lên hoặc Camera)</span>
+      <button class="btn-cam" id="btnToggleCam">Bật Camera</button>
+    </div>
+
+    <div class="camera-wrapper" id="cameraZone">
+      <video id="webcam" autoplay playsinline></video>
+      <button class="btn-cam btn-capture" id="btnCapture">📸 CHỤP ẢNH & ĐƯA VÀO KHUNG CHỜ</button>
+    </div>
+
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="image/*" />
+      <div class="upload-hint">
+        <strong>Kéo thả hoặc nhấn để chọn ảnh</strong>
+        Hỗ trợ JPG, PNG, WEBP<br>
+        <span>Độ phân giải khuyến nghị: 800×600 trở lên</span>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="tray-toggle">
+        <input type="radio" name="tray" id="trayNgang" value="ngang1" checked />
+        <label for="trayNgang">KHAY NGANG 1</label>
+        <input type="radio" name="tray" id="trayDoc" value="ngang2" />
+        <label for="trayDoc">KHAY NGANG 2</label>
+      </div>
+      <button class="btn-analyze" id="btnAnalyze" disabled>PHÂN TÍCH</button>
+    </div>
+
+    <div class="preview-section">
+      <div class="section-label">Xem trước & phân vùng crop</div>
+      <div class="preview-canvas-wrap">
+        <div class="preview-empty" id="previewEmpty">Chưa có ảnh</div>
+        <canvas id="previewCanvas" style="display:none;"></canvas>
+      </div>
+    </div>
+
+    <div class="crops-section" id="cropsSection" style="display:none;">
+      <div class="section-label">5 vùng crop</div>
+      <div class="crop-grid" id="cropGrid"></div>
+    </div>
+
+  </div><div class="panel-right">
+    <div class="section-label">Hóa đơn</div>
+
+    <div class="receipt" id="receipt">
+      <div class="receipt-inner">
+        <div class="receipt-state" id="receiptEmpty">
+          <div style="font-family:var(--font-mono);font-size:0.65rem;color:#A09070;letter-spacing:0.1em;">
+            BẾP ĂN TẬP THỂ
+          </div>
+          <div class="receipt-state-label">
+            Tải ảnh khay cơm<br>và nhấn Phân Tích
+          </div>
+        </div>
+        <div id="receiptLoading" style="display:none;">
+          <div class="receipt-state">
+            <div class="spinner"></div>
+            <div class="receipt-state-label">Đang nhận diện<br>món ăn...</div>
+          </div>
+        </div>
+        <div id="receiptResult" style="display:none;"></div>
+      </div>
+    </div>
+
+    <button class="btn-print" id="btnPrint" style="display:none;" onclick="window.print()">
+      IN HÓA ĐƠN
+    </button>
+
+  </div></div><div class="status-bar">
+  <div class="status-dot" id="statusDot"></div>
+  <div class="status-msg" id="statusMsg">Chờ ảnh đầu vào</div>
+  <div id="statusDetail"></div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+//  CONFIG
+// ──────────────────────────────────────────────
+const SERVER   = 'http://localhost:8765';
+const SLOT_LABELS = {
+  tren_trai: 'Trên-Trái', tren_phai: 'Trên-Phải',
+  duoi_trai: 'Dưới-Trái', duoi_giua: 'Dưới-Giữa', duoi_phai: 'Dưới-Phải',
+  trai_tren: 'Trái-Trên', trai_duoi: 'Trái-Dưới',
+  phai_tren: 'Phải-Trên', phai_giua: 'Phải-Giữa', phai_duoi: 'Phải-Dưới',
+};
+
+const CROP_RATIOS = {
+  ngang1: {
+    tren_trai: [0.235, 0.119, 0.476, 0.536],
+    tren_phai: [0.608, 0.121, 0.766, 0.56],
+    duoi_trai: [0.223, 0.6, 0.372, 0.863],
+    duoi_giua: [0.42, 0.619, 0.572, 0.875],
+    duoi_phai: [0.624, 0.621, 0.761, 0.884],
+  },
+  ngang2: {
+    trai_tren: [0.231, 0.125, 0.385, 0.381],
+    trai_duoi: [0.237, 0.456, 0.399, 0.877],
+    phai_tren: [0.642, 0.16, 0.777, 0.432],
+    phai_giua: [0.442, 0.128, 0.583, 0.404],
+    phai_duoi: [0.535, 0.493, 0.76, 0.915],
+  },
+};
+
+const OVERLAY_COLORS = ['#D4A843','#4CA8D4','#D44C7A','#4CD47A','#A84CD4'];
+
+// ──────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────
+let currentImage = null;   
+let currentFile  = null;
+
+// ──────────────────────────────────────────────
+//  CLOCK
+// ──────────────────────────────────────────────
+function tick() {
+  const now  = new Date();
+  const pad  = n => String(n).padStart(2,'0');
+  document.getElementById('headerTime').textContent =
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+setInterval(tick, 1000); tick();
+
+// ──────────────────────────────────────────────
+//  STATUS
+// ──────────────────────────────────────────────
+function setStatus(state, msg, detail='') {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot' + (state ? ` ${state}` : '');
+  document.getElementById('statusMsg').textContent    = msg;
+  document.getElementById('statusDetail').textContent = detail;
+}
+
+// ──────────────────────────────────────────────
+//  FILE INPUT
+// ──────────────────────────────────────────────
+const uploadZone = document.getElementById('uploadZone');
+const fileInput  = document.getElementById('fileInput');
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault(); uploadZone.classList.add('drag-over');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+});
+fileInput.addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) loadFile(f);
+});
+
+document.querySelectorAll('input[name="tray"]').forEach(r =>
+  r.addEventListener('change', () => { if (currentImage) drawPreview(); })
+);
+
+function loadFile(file) {
+  currentFile = file;
+  const url   = URL.createObjectURL(file);
+  const img   = new Image();
+  img.onload = () => {
+    currentImage = img;
+    drawPreview();
+    document.getElementById('btnAnalyze').disabled = false;
+    setStatus('ok', `Đã tải: ${file.name}`, `${img.width}×${img.height}px`);
+    uploadZone.querySelector('.upload-hint').innerHTML =
+      `<strong>${file.name}</strong><span>${img.width}×${img.height}px · ${(file.size/1024).toFixed(0)} KB</span>`;
+  };
+  img.src = url;
+}
+
+// ──────────────────────────────────────────────
+//  DRAW PREVIEW
+// ──────────────────────────────────────────────
+function getTrayType() {
+  return document.querySelector('input[name="tray"]:checked').value;
+}
+
+function drawPreview() {
+  const canvas  = document.getElementById('previewCanvas');
+  const empty   = document.getElementById('previewEmpty');
+  const tray    = getTrayType();
+  const ratios  = CROP_RATIOS[tray];
+
+  const W = currentImage.naturalWidth;
+  const H = currentImage.naturalHeight;
+
+  const maxW    = canvas.parentElement.clientWidth || 800;
+  const scale   = Math.min(1, maxW / W);
+  canvas.width  = W * scale;
+  canvas.height = H * scale;
+
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const keys = Object.keys(ratios);
+  keys.forEach((key, i) => {
+    const [l, t, r, b] = ratios[key];
+    const x0 = l * canvas.width,  y0 = t * canvas.height;
+    const x1 = r * canvas.width,  y1 = b * canvas.height;
+    const color = OVERLAY_COLORS[i % OVERLAY_COLORS.length];
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = 2;
+    ctx.strokeRect(x0, y0, x1-x0, y1-y0);
+
+    const label = SLOT_LABELS[key] || key;
+    ctx.font     = `500 11px 'Space Grotesk', sans-serif`;
+    const tw     = ctx.measureText(label).width;
+    ctx.fillStyle = color;
+    ctx.fillRect(x0 + 2, y0 + 2, tw + 10, 18);
+    ctx.fillStyle = '#000';
+    ctx.fillText(label, x0 + 7, y0 + 14);
+  });
+
+  empty.style.display  = 'none';
+  canvas.style.display = 'block';
+}
+
+// ──────────────────────────────────────────────
+//  CROP
+// ──────────────────────────────────────────────
+function cropToB64Dict(tray) {
+  const ratios = CROP_RATIOS[tray];
+  const W = currentImage.naturalWidth;
+  const H = currentImage.naturalHeight;
+
+  const offscreen = document.createElement('canvas');
+  const result    = {};
+
+  Object.entries(ratios).forEach(([key, [l, t, r, b]]) => {
+    const x0 = Math.max(0, Math.floor(l * W));
+    const y0 = Math.max(0, Math.floor(t * H));
+    const x1 = Math.min(W, Math.ceil(r * W));
+    const y1 = Math.min(H, Math.ceil(b * H));
+
+    offscreen.width  = x1 - x0;
+    offscreen.height = y1 - y0;
+    const ctx = offscreen.getContext('2d');
+    ctx.drawImage(currentImage, x0, y0, offscreen.width, offscreen.height,
+                                0,  0,  offscreen.width, offscreen.height);
+    result[key] = offscreen.toDataURL('image/jpeg', 0.92);
+  });
+
+  return result;
+}
+
+function showCropThumbnails(cropsB64) {
+  const grid    = document.getElementById('cropGrid');
+  const section = document.getElementById('cropsSection');
+  grid.innerHTML = '';
+
+  Object.entries(cropsB64).forEach(([key, b64]) => {
+    const cell  = document.createElement('div');
+    cell.className = 'crop-cell';
+    const img   = document.createElement('img');
+    img.src     = b64;
+    img.alt     = SLOT_LABELS[key] || key;
+    const lbl   = document.createElement('div');
+    lbl.className = 'crop-cell-label';
+    lbl.textContent = (SLOT_LABELS[key] || key).toUpperCase();
+    cell.appendChild(img);
+    cell.appendChild(lbl);
+    grid.appendChild(cell);
+  });
+
+  section.style.display = 'block';
+}
+
+// ──────────────────────────────────────────────
+//  RECEIPT
+// ──────────────────────────────────────────────
+function renderReceipt(data) {
+  const now   = new Date();
+  const pad   = n => String(n).padStart(2,'0');
+  const date  = `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
+  const time  = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const billId = 'HD' + Date.now().toString().slice(-8);
+
+  const { results = [], total = 0 } = data;
+
+  let barcode = '';
+  for (let i = 0; i < 40; i++) {
+    const w = [1,1,1,2,2,3][Math.floor(Math.random()*6)];
+    barcode += `<span style="width:${w}px;"></span>`;
+    if (Math.random() > 0.5) barcode += `<span style="width:2px;background:transparent;"></span>`;
+  }
+
+  let itemRows = '';
+  results.forEach(r => {
+    const confClass = r.confidence >= 70 ? 'conf-high' : r.confidence >= 50 ? 'conf-mid' : 'conf-low';
+    const confLabel = r.confidence >= 70 ? 'CAO' : r.confidence >= 50 ? 'OK' : 'THẤP';
+
+    let eggNote = '';
+    if (r.egg_count !== undefined) {
+      if (r.egg_count === 0) {
+        eggNote = `<br><span class="egg-note">Không phát hiện trứng → tính Thịt kho</span>`;
+      } else if (r.egg_count === 1) {
+        eggNote = `<br><span class="egg-note">1 trứng (giá gốc)</span>`;
+      } else {
+        const extra = (r.egg_count - 1) * 6000;
+        eggNote = `<br><span class="egg-note">${r.egg_count} trứng · +${extra.toLocaleString('vi-VN')}đ trứng thêm</span>`;
+      }
+    }
+
+    itemRows += `
+      <tr>
+        <td>
+          ${r.ten}
+          <br><span class="conf-badge ${confClass}">${r.confidence}% · ${confLabel}</span>
+          ${eggNote}
+        </td>
+        <td style="text-align:center;vertical-align:top;padding-top:4px;">${SLOT_LABELS[r.key] || r.key}</td>
+        <td style="font-weight:700;vertical-align:top;padding-top:4px;">${r.gia.toLocaleString('vi-VN')}đ</td>
+      </tr>`;
+  });
+
+  const count = results.length;
+
+  const html = `
+    <div class="receipt-header">
+      <div class="receipt-logo">BẾP ĂN TẬP THỂ</div>
+      <div class="receipt-subtitle">HỆ THỐNG NHẬN DIỆN MÓN ĂN TỰ ĐỘNG</div>
+      <div class="receipt-id">${date} · ${time} &nbsp;|&nbsp; #${billId}</div>
+    </div>
+
+    <table class="receipt-table">
+      <thead>
+        <tr>
+          <th style="text-align:left;">Món ăn</th>
+          <th>Vị trí</th>
+          <th>Giá</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+
+    <hr class="receipt-divider" />
+
+    <div class="receipt-subtotal">
+      <span>Số lượng ô</span>
+      <span>${count} ô</span>
+    </div>
+    <div class="receipt-subtotal">
+      <span>Tổng cộng</span>
+      <span>${total.toLocaleString('vi-VN')} VNĐ</span>
+    </div>
+
+    <div class="receipt-total-row">
+      <span class="receipt-total-label">THÀNH TIỀN</span>
+      <span class="receipt-total-amount">${total.toLocaleString('vi-VN')}đ</span>
+    </div>
+
+    <div class="receipt-footer">
+      <div class="receipt-barcode">${barcode}</div>
+      <div class="receipt-footer-text">CNN IMAGE RECOGNITION · ${billId}</div>
+    </div>
+  `;
+
+  document.getElementById('receiptEmpty').style.display   = 'none';
+  document.getElementById('receiptLoading').style.display = 'none';
+  const resultEl = document.getElementById('receiptResult');
+  resultEl.innerHTML = html;
+  resultEl.style.display = 'block';
+  document.getElementById('btnPrint').style.display = 'block';
+}
+
+// ──────────────────────────────────────────────
+//  ANALYZE
+// ──────────────────────────────────────────────
+document.getElementById('btnAnalyze').addEventListener('click', analyze);
+
+async function analyze() {
+  if (!currentImage) return;
+
+  const tray    = getTrayType();
+  const cropsB64 = cropToB64Dict(tray);
+
+  showCropThumbnails(cropsB64);
+
+  document.getElementById('receiptEmpty').style.display   = 'none';
+  document.getElementById('receiptResult').style.display  = 'none';
+  document.getElementById('receiptResult').innerHTML      = '';
+  document.getElementById('receiptLoading').style.display = 'block';
+  document.getElementById('btnPrint').style.display       = 'none';
+
+  document.getElementById('btnAnalyze').disabled = true;
+  setStatus('waiting', 'Đang gửi ảnh lên server để phân tích...', '');
+
+  const t0 = Date.now();
+
+  try {
+    const resp = await fetch(`${SERVER}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ crops: cropsB64 }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.text();
+      throw new Error(`Server lỗi ${resp.status}: ${err}`);
+    }
+
+    const data = await resp.json();
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
+
+    renderReceipt(data);
+    setStatus('ok',
+      `Nhận diện hoàn tất — ${data.results?.length || 0} món — ${data.total?.toLocaleString('vi-VN')}đ`,
+      `${elapsed}s`
+    );
+
+  } catch (err) {
+    document.getElementById('receiptLoading').style.display = 'none';
+    document.getElementById('receiptEmpty').style.display   = 'flex';
+    document.getElementById('receiptEmpty').innerHTML = `
+      <div style="font-family:var(--font-mono);font-size:0.65rem;color:#AA5050;letter-spacing:0.1em;">LỖI KẾT NỐI</div>
+      <div class="receipt-state-label" style="color:#9A6060;">${err.message}</div>`;
+    setStatus('err', 'Không thể kết nối tới server', err.message);
+  } finally {
+    document.getElementById('btnAnalyze').disabled = false;
+  }
+}
+
+// ──────────────────────────────────────────────
+//  WEBCAM CAPTURE LOGIC
+// ──────────────────────────────────────────────
+const btnToggleCam = document.getElementById('btnToggleCam');
+const cameraZone   = document.getElementById('cameraZone');
+const webcam       = document.getElementById('webcam');
+const btnCapture   = document.getElementById('btnCapture');
+let camStream      = null;
+
+btnToggleCam.addEventListener('click', async () => {
+  if (camStream) {
+    camStream.getTracks().forEach(track => track.stop());
+    camStream = null;
+    webcam.srcObject = null;
+    cameraZone.style.display = 'none';
+    uploadZone.style.display = 'flex';
+    btnToggleCam.textContent = 'Bật Camera';
+    btnToggleCam.style.borderColor = 'var(--border)';
+    setStatus('ok', 'Đã tắt camera');
+  } else {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ 
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 } } 
+      });
+      webcam.srcObject = camStream;
+      cameraZone.style.display = 'flex';
+      uploadZone.style.display = 'none';
+      btnToggleCam.textContent = 'Tắt Camera';
+      btnToggleCam.style.borderColor = 'var(--red)';
+      setStatus('ok', 'Camera đã sẵn sàng');
+    } catch (err) {
+      alert('Lỗi truy cập Camera: ' + err.message);
+      setStatus('err', 'Không thể mở Camera');
+    }
+  }
+});
+
+btnCapture.addEventListener('click', () => {
+  if (!camStream) return;
+  
+  const canvas = document.createElement('canvas');
+  canvas.width = webcam.videoWidth;
+  canvas.height = webcam.videoHeight;
+  const ctx = canvas.getContext('2d');
+  
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(webcam, 0, 0, canvas.width, canvas.height);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+  
+  const img = new Image();
+  img.onload = () => {
+    currentImage = img;
+    drawPreview();
+    document.getElementById('btnAnalyze').disabled = false;
+    setStatus('ok', `Đã chụp ảnh từ WebCam`, `${img.width}×${img.height}px`);
+  };
+  img.src = dataUrl;
+});
+</script>
+</body>
+</html>
